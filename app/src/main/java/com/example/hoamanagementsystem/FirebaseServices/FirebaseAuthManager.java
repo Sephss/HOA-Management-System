@@ -1,11 +1,13 @@
 package com.example.hoamanagementsystem.FirebaseServices;
 
 import com.example.hoamanagementsystem.FirebaseServices.callback.ApprovedConsentCallback;
+import com.example.hoamanagementsystem.FirebaseServices.callback.LocationCheckerCallback;
 import com.example.hoamanagementsystem.FirebaseServices.callback.LoginUserCallback;
 import com.example.hoamanagementsystem.FirebaseServices.callback.RegisterHomeownerRenterCallback;
 import com.example.hoamanagementsystem.FirebaseServices.callback.UserDatasCallback;
 import com.example.hoamanagementsystem.Model.ConsentModel;
 import com.example.hoamanagementsystem.Model.HomeOwnerRentersModel;
+import com.example.hoamanagementsystem.Model.LocationCheckerModel;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
@@ -80,18 +82,33 @@ public class FirebaseAuthManager {
                                 @Override
                                 public void onSuccess(String success) {
                                     // Data saved successfully, now send verification email
-                                    firebaseUser.sendEmailVerification().addOnCompleteListener(verifyTask -> {
-                                        if (verifyTask.isSuccessful()) {
-                                            callback.onSuccess(success);
-                                        } else {
-                                            // Account + data exist, but verification email failed to send.
-                                            // Don't roll back the account for this — just let the caller know.
-                                            callback.onFailure("Account created but failed to send verification email: " +
-                                                    (verifyTask.getException() != null
-                                                            ? verifyTask.getException().getMessage()
-                                                            : "Unknown error"));
-                                        }
-                                    });
+
+                                    LocationCheckerModel data = new LocationCheckerModel(uid, homeOwnerRentersModel.getBlock(), homeOwnerRentersModel.getLot(), homeOwnerRentersModel.getStreet(), homeOwnerRentersModel.getLavanyaPhaseType());
+
+                                  FirebaseLocationChckerManager.saveUserLocation(data, new LocationCheckerCallback() {
+                                      @Override
+                                      public void onSuccess(String success) {
+                                          firebaseUser.sendEmailVerification().addOnCompleteListener(verifyTask -> {
+                                              if (verifyTask.isSuccessful()) {
+                                                  callback.onSuccess(success);
+                                              } else {
+                                                  // Account + data exist, but verification email failed to send.
+                                                  // Don't roll back the account for this — just let the caller know.
+                                                  callback.onFailure("Account created but failed to send verification email: " +
+                                                          (verifyTask.getException() != null
+                                                                  ? verifyTask.getException().getMessage()
+                                                                  : "Unknown error"));
+                                              }
+                                          });
+                                      }
+
+                                      @Override
+                                      public void onFailure(String failed) {
+                                          firebaseUser.delete().addOnCompleteListener(deleteTask -> {
+                                              callback.onFailure(failed);
+                                          });
+                                      }
+                                  });
                                 }
 
                                 @Override

@@ -42,6 +42,7 @@ public class FirebaseDatabaseManager {
         return FirebaseDatabase.getInstance().getReference().push().getKey();
     }
 
+
     public static void saveUser(HomeOwnerRentersModel homeOwnerRentersModel, RegisterHomeownerRenterCallback callback) {
 
         getDatabase().child(homeOwnerRentersModel.getUid()).setValue(homeOwnerRentersModel).addOnSuccessListener(task -> {

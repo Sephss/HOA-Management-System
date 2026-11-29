@@ -24,8 +24,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.hoamanagementsystem.FirebaseServices.FirebaseAuthManager;
+import com.example.hoamanagementsystem.FirebaseServices.FirebaseLocationChckerManager;
 import com.example.hoamanagementsystem.FirebaseServices.callback.RegisterHomeownerRenterCallback;
 import com.example.hoamanagementsystem.Model.HomeOwnerRentersModel;
+import com.example.hoamanagementsystem.Model.LocationCheckerModel;
 import com.example.hoamanagementsystem.Modules.HomePage;
 import com.example.hoamanagementsystem.Modules.ProfilePage;
 
@@ -38,6 +40,8 @@ public class SignupPageFinish extends AppCompatActivity {
     private TextView resendEmailVerificationBtn, viewPrivacyNoticeLink;
     private CheckBox privacyConsentCheckbox, privacyConsentCheckboxDisagree;
     private boolean isUpdatingCheckboxes = false;
+
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -99,7 +103,7 @@ public class SignupPageFinish extends AppCompatActivity {
             finish();
         });
         signupBtn.setOnClickListener(g -> {
-            signUpUser();
+            checkLocationThenSignUp();
         });
 
 
@@ -424,4 +428,113 @@ public class SignupPageFinish extends AppCompatActivity {
                 .show();
     }
 
+    private void checkLocationThenSignUp() {
+        String block = blockET.getText().toString();
+        String lot = lotET.getText().toString();
+        String street = steetET.getText().toString();
+        String phase = lavanyaPhaseTypeSpinner.getSelectedItem().toString();
+        String lavanyaType = lavanyaPhaseTypeSpinner.getSelectedItem().toString();
+
+        if(block.isEmpty()) {
+            blockET.setError("Block is required");
+            blockET.requestFocus();
+            return;
+        }
+        if(lot.isEmpty()) {
+            lotET.setError("Lot is required");
+            lotET.requestFocus();
+            return;
+        }
+        if(street.isEmpty()) {
+            steetET.setError("Street is required");
+            steetET.requestFocus();
+            return;
+        }
+
+        if(lavanyaType.equals("Select")) {
+            Toast.makeText(this, "Lavanya Phase Type is required", Toast.LENGTH_SHORT).show();
+            lavanyaPhaseTypeSpinner.requestFocus();
+            return;
+        }
+
+        signupBtn.setEnabled(false);
+
+        FirebaseLocationChckerManager.checkDuplicateLocation(block, lot, street, phase,
+                new FirebaseLocationChckerManager.DuplicateCheckCallback() {
+                    @Override
+                    public void onResult(boolean isDuplicate, LocationCheckerModel existing) {
+                        if (isFinishing() || isDestroyed()) return;
+                        signupBtn.setEnabled(true);
+                        if (isDuplicate) {
+                            showDuplicateLocationDialog(block, lot, street, phase, existing);
+                        } else {
+                            signUpUser();
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (isFinishing() || isDestroyed()) return;
+                        signupBtn.setEnabled(true);
+                        Toast.makeText(SignupPageFinish.this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private String formatLocation(String block, String lot, String street, String phase) {
+        return "Block: " + block + "\n"
+                + "Lot: " + lot + "\n"
+                + "Street: " + street + "\n"
+                + "Phase: " + phase;
+    }
+
+    private void showDuplicateLocationDialog(String block, String lot, String street,
+                                             String phase, LocationCheckerModel existing) {
+        StringBuilder message = new StringBuilder();
+        message.append("This location is already registered to another account.\n\n");
+
+        message.append("You entered:\n")
+                .append(formatLocation(block, lot, street, phase))
+                .append("\n\n");
+
+        if (existing != null) {
+            message.append("Already on record:\n")
+                    .append(formatLocation(
+                            existing.getBlock(), existing.getLot(),
+                            existing.getStreet(), existing.getPhase()))
+                    .append("\n\n");
+        }
+
+        message.append("If this is a typo, tap Cancel and correct your details. ")
+                .append("If you really live at this address (for example, sharing a household), ")
+                .append("you can proceed. Your account will still be created with this location.");
+
+        new AlertDialog.Builder(this)
+                .setTitle("Location Already Registered")
+                .setMessage(message.toString())
+                .setCancelable(false)
+                .setNegativeButton("Cancel", (d, w) -> d.dismiss())
+                .setPositiveButton("Proceed Anyway", (d, w) -> {
+                    d.dismiss();
+                    showConfirmLocationDialog(block, lot, street, phase);
+                })
+                .show();
+    }
+
+    private void showConfirmLocationDialog(String block, String lot, String street, String phase) {
+        String message = "Please confirm this is your correct address:\n\n"
+                + formatLocation(block, lot, street, phase)
+                + "\n\nMake sure this is where you actually live.";
+
+        new AlertDialog.Builder(this)
+                .setTitle("Are you sure this is correct?")
+                .setMessage(message)
+                .setCancelable(false)
+                .setNegativeButton("Cancel", (d, w) -> d.dismiss())
+                .setPositiveButton("Yes", (d, w) -> {
+                    d.dismiss();
+                    signUpUser();
+                })
+                .show();
+    }
 }
