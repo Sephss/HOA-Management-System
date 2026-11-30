@@ -1,7 +1,7 @@
 package com.example.hoamanagementsystem.Model;
 
 public class HomeOwnerRentersModel {
-    String firstName, middleName, lastName, phoneNumber, email, block, lot, street, role, lavanyaPhaseType, uid, imageUrl, isAccountDisabled, isAccountBanned, isAccountApprovedByAdmin, isArchived, archivedAt, archivedBy, archivedReason;
+    String fourDigitPin, firstName, middleName, lastName, phoneNumber, email, block, lot, street, role, lavanyaPhaseType, uid, imageUrl, isAccountDisabled, isAccountBanned, isAccountApprovedByAdmin, isArchived, archivedAt, archivedBy, archivedReason;
     public HomeOwnerRentersModel() {
 
     }
@@ -158,7 +158,16 @@ public class HomeOwnerRentersModel {
         this.archivedReason = archivedReason;
     }
 
-    public HomeOwnerRentersModel(String firstName, String middleName, String lastName, String phoneNumber, String email, String block, String lot, String street, String role, String lavanyaPhaseType, String uid, String imageUrl, String isAccountDisabled, String isAccountBanned, String isAccountApprovedByAdmin, String isArchived, String archivedAt, String archivedBy, String archivedReason) {
+    public String getFourDigitPin() {
+        return fourDigitPin;
+    }
+
+    public void setFourDigitPin(String fourDigitPin) {
+        this.fourDigitPin = fourDigitPin;
+    }
+
+    public HomeOwnerRentersModel(String fourDigitPin, String firstName, String middleName, String lastName, String phoneNumber, String email, String block, String lot, String street, String role, String lavanyaPhaseType, String uid, String imageUrl, String isAccountDisabled, String isAccountBanned, String isAccountApprovedByAdmin, String isArchived, String archivedAt, String archivedBy, String archivedReason) {
+        this.fourDigitPin = fourDigitPin;
         this.firstName = firstName;
         this.middleName = middleName;
         this.lastName = lastName;

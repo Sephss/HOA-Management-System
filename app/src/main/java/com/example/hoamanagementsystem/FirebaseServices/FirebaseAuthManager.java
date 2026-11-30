@@ -8,6 +8,9 @@ import com.example.hoamanagementsystem.FirebaseServices.callback.UserDatasCallba
 import com.example.hoamanagementsystem.Model.ConsentModel;
 import com.example.hoamanagementsystem.Model.HomeOwnerRentersModel;
 import com.example.hoamanagementsystem.Model.LocationCheckerModel;
+import com.google.firebase.FirebaseNetworkException;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 
@@ -190,5 +193,26 @@ public class FirebaseAuthManager {
                     }
                 })
                 .addOnFailureListener(e -> callback.onFailure(e.getMessage()));
+    }
+    public static void reauthenticateUser(String email, String password, RegisterHomeownerRenterCallback callback) {
+        FirebaseUser firebaseUser = getAuth().getCurrentUser();
+
+        if (firebaseUser == null) {
+            callback.onFailure("No user is currently signed in.");
+            return;
+        }
+
+        AuthCredential credential = EmailAuthProvider.getCredential(email.trim(), password);
+
+        firebaseUser.reauthenticate(credential).addOnCompleteListener(task -> {
+            if (task.isSuccessful()) {
+                callback.onSuccess("Identity verified.");
+            } else if (task.getException() instanceof FirebaseNetworkException) {
+                callback.onFailure("No internet connection. Please try again.");
+            } else {
+                // Same message for wrong email/password so we don't leak which one was wrong
+                callback.onFailure("Incorrect email or password.");
+            }
+        });
     }
 }

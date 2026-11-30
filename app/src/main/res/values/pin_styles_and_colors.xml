@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lp3_green">#03331A</color>
+    <color name="lp3_bg">#EEF0FF</color>
+
+    <style name="PinKey">
+        <item name="android:layout_width">76dp</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:layout_margin">7dp</item>
+        <item name="android:background">@drawable/pin_key_bg</item>
+        <item name="android:gravity">center</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:textColor">#1C1B22</item>
+        <item name="android:textSize">26sp</item>
+    </style>
+</resources>

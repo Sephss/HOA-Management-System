@@ -337,4 +337,17 @@ public class FirebaseDatabaseManager {
                 .addOnSuccessListener(unused -> callback.onSuccess("Occupancy information removed."))
                 .addOnFailureListener(e -> callback.onFailure(e.getMessage()));
     }
+    public static void updateFourDigitPin(String uid, String hashedPin, UpdateUserCallback callback) {
+        if (uid == null || hashedPin == null || hashedPin.isEmpty()) {
+            callback.onFailure("Unable to update PIN.");
+            return;
+        }
+
+        getDatabase()
+                .child(uid)
+                .child("fourDigitPin")
+                .setValue(hashedPin)
+                .addOnSuccessListener(unused -> callback.onSuccess("PIN updated successfully."))
+                .addOnFailureListener(e -> callback.onFailure(e.getMessage()));
+    }
 }

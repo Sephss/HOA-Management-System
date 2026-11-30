@@ -26,6 +26,7 @@ import com.example.hoamanagementsystem.FirebaseServices.callback.RegisterHomeown
 import com.example.hoamanagementsystem.FirebaseServices.callback.UserDatasCallback;
 import com.example.hoamanagementsystem.Model.HomeOwnerRentersModel;
 import com.example.hoamanagementsystem.Modules.AccountArchived;
+import com.example.hoamanagementsystem.Modules.EnterPinActivity;
 import com.example.hoamanagementsystem.Modules.HomePage;
 import com.example.hoamanagementsystem.Session.UserSession;
 import com.example.hoamanagementsystem.utls.AppSettingsManager;
@@ -97,6 +98,8 @@ public class MainActivity extends AppCompatActivity {
                     .setPositiveButton("Close", (dialog, which) -> dialog.dismiss())
                     .show();
         });
+
+
 
         createAccountLink.setOnClickListener(s -> {
             navigateTo(SignupPage.class);
@@ -190,7 +193,7 @@ public class MainActivity extends AppCompatActivity {
 
                 UserSession.getInstance().setCurrentUser(userDetails);
 
-                Intent intent = new Intent(MainActivity.this, HomePage.class);
+                Intent intent = new Intent(MainActivity.this, EnterPinActivity.class);
                 intent.putExtra("role", userDetails.getRole());
                 intent.putExtra("uid", userDetails.getUid());
                 intent.putExtra("name", userDetails.getFirstName() + " " + userDetails.getLastName());
@@ -263,7 +266,7 @@ public class MainActivity extends AppCompatActivity {
                 UserSession.getInstance().setCurrentUser(user);
                 if(user.getRole().equals("Admin")) {
 
-                    Intent intent = new Intent(MainActivity.this, HomePage.class);
+                    Intent intent = new Intent(MainActivity.this, EnterPinActivity.class);
                     intent.putExtra("role", user.getRole());
                     intent.putExtra("uid", user.getUid());
                     intent.putExtra("name", user.getFirstName() + " " + user.getLastName());
@@ -278,7 +281,7 @@ public class MainActivity extends AppCompatActivity {
 
                     finish();
                 } else {
-                    Intent intent = new Intent(MainActivity.this, HomePage.class);
+                    Intent intent = new Intent(MainActivity.this, EnterPinActivity.class);
                     intent.putExtra("role", user.getRole());
                     intent.putExtra("uid", user.getUid());
                     intent.putExtra("name", user.getFirstName() + " " + user.getLastName());

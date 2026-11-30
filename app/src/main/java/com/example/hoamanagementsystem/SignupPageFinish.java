@@ -29,19 +29,21 @@ import com.example.hoamanagementsystem.FirebaseServices.callback.RegisterHomeown
 import com.example.hoamanagementsystem.Model.HomeOwnerRentersModel;
 import com.example.hoamanagementsystem.Model.LocationCheckerModel;
 import com.example.hoamanagementsystem.Modules.HomePage;
+import com.example.hoamanagementsystem.Modules.PinHasher;
 import com.example.hoamanagementsystem.Modules.ProfilePage;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class SignupPageFinish extends AppCompatActivity {
     private TextView backLink;
     private EditText blockET, lotET, steetET;
     private Spinner residentTypeSpinner, lavanyaPhaseTypeSpinner;
-    private String firstname, middlename, lastname, phonenumber, email, password;
+    private String firstname, middlename, lastname, phonenumber, email, password, fourDigitPin;
     private Button signupBtn;
     private TextView resendEmailVerificationBtn, viewPrivacyNoticeLink;
     private CheckBox privacyConsentCheckbox, privacyConsentCheckboxDisagree;
     private boolean isUpdatingCheckboxes = false;
-
-
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,6 +73,7 @@ public class SignupPageFinish extends AppCompatActivity {
          phonenumber = intent.getStringExtra("phonenumber");
          email = intent.getStringExtra("email");
          password = intent.getStringExtra("password");
+         fourDigitPin = intent.getStringExtra("enteredPin");
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
 
@@ -145,34 +148,34 @@ public class SignupPageFinish extends AppCompatActivity {
         Intent intent = new Intent(this, destination);
         startActivity(intent);
     }
-    private void signUpUser () {
+    private void signUpUser() {
         String block = blockET.getText().toString();
         String lot = lotET.getText().toString();
         String street = steetET.getText().toString();
         String residentType = residentTypeSpinner.getSelectedItem().toString();
         String lavanyaPhaseType = lavanyaPhaseTypeSpinner.getSelectedItem().toString();
 
-        if(block.isEmpty()) {
+        if (block.isEmpty()) {
             blockET.setError("Block is required");
             blockET.requestFocus();
             return;
         }
-        if(lot.isEmpty()) {
+        if (lot.isEmpty()) {
             lotET.setError("Lot is required");
             lotET.requestFocus();
             return;
         }
-        if(street.isEmpty()) {
+        if (street.isEmpty()) {
             steetET.setError("Street is required");
             steetET.requestFocus();
             return;
         }
-        if(residentType.equals("Select")) {
+        if (residentType.equals("Select")) {
             Toast.makeText(this, "Resident Type is required", Toast.LENGTH_SHORT).show();
             residentTypeSpinner.requestFocus();
             return;
         }
-        if(lavanyaPhaseType.equals("Select")) {
+        if (lavanyaPhaseType.equals("Select")) {
             Toast.makeText(this, "Lavanya Phase Type is required", Toast.LENGTH_SHORT).show();
             lavanyaPhaseTypeSpinner.requestFocus();
             return;
@@ -180,22 +183,45 @@ public class SignupPageFinish extends AppCompatActivity {
 
         setLoadingState();
 
-        HomeOwnerRentersModel details = new HomeOwnerRentersModel(firstname, middlename, lastname, phonenumber, email, block, lot, street, residentType, lavanyaPhaseType, "", "none", "no", "no", "no", "no", "none", "none", "none");
-
-        FirebaseAuthManager.signupUser(email, password, details, new RegisterHomeownerRenterCallback() {
-            @Override
-            public void onSuccess(String success) {
-                resendEmailVerificationBtn.setVisibility(View.VISIBLE);
-                setNormalState();
-                showVerificationSentDialog(email);
+        // Hash the PIN on a background thread (PBKDF2 is slow on purpose)
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        executor.execute(() -> {
+            final String hashedPin;
+            try {
+                hashedPin = PinHasher.hash(fourDigitPin);   // raw PIN -> salted hash
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    setNormalState();
+                    Toast.makeText(SignupPageFinish.this,
+                            "Something went wrong. Please try again.", Toast.LENGTH_SHORT).show();
+                });
+                return;
             }
 
-            @Override
-            public void onFailure(String failed) {
-                setNormalState();
-                Toast.makeText(SignupPageFinish.this, failed, Toast.LENGTH_SHORT).show();
-            }
+            runOnUiThread(() -> {
+                // The first argument is now the HASH, not the raw PIN
+                HomeOwnerRentersModel details = new HomeOwnerRentersModel(
+                        hashedPin, firstname, middlename, lastname, phonenumber, email,
+                        block, lot, street, residentType, lavanyaPhaseType,
+                        "", "none", "no", "no", "no", "no", "none", "none", "none");
+
+                FirebaseAuthManager.signupUser(email, password, details, new RegisterHomeownerRenterCallback() {
+                    @Override
+                    public void onSuccess(String success) {
+                        resendEmailVerificationBtn.setVisibility(View.VISIBLE);
+                        setNormalState();
+                        showVerificationSentDialog(email);
+                    }
+
+                    @Override
+                    public void onFailure(String failed) {
+                        setNormalState();
+                        Toast.makeText(SignupPageFinish.this, failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            });
         });
+        executor.shutdown();
     }
     private void showVerificationSentDialog(String userEmail) {
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_verify_email, null);
@@ -513,11 +539,7 @@ public class SignupPageFinish extends AppCompatActivity {
                 .setTitle("Location Already Registered")
                 .setMessage(message.toString())
                 .setCancelable(false)
-                .setNegativeButton("Cancel", (d, w) -> d.dismiss())
-                .setPositiveButton("Proceed Anyway", (d, w) -> {
-                    d.dismiss();
-                    showConfirmLocationDialog(block, lot, street, phase);
-                })
+                .setNegativeButton("I understand", (d, w) -> d.dismiss())
                 .show();
     }
 

@@ -12,6 +12,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.hoamanagementsystem.Modules.EnterPinNewSignup;
+
 public class SignupPage extends AppCompatActivity {
     private TextView loginLink;
     private EditText firstNameET, lastNameET, middleNameET, phoneNumberET, emailAddressET, passwordET;
@@ -127,7 +129,7 @@ public class SignupPage extends AppCompatActivity {
             return;
 
         }
-        Intent intent = new Intent(SignupPage.this, SignupPageFinish.class);
+        Intent intent = new Intent(SignupPage.this, EnterPinNewSignup.class);
         intent.putExtra("firstname", firstname);
         intent.putExtra("middlename", middlename);
         intent.putExtra("lastname", lastname);
