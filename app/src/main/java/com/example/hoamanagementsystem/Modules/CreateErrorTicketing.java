@@ -1,11 +1,9 @@
 package com.example.hoamanagementsystem.Modules;
 
-import android.app.Activity;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
-import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -18,6 +16,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -25,6 +24,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.example.hoamanagementsystem.FirebaseServices.FirebaseAuthManager;
 import com.example.hoamanagementsystem.FirebaseServices.FirebaseDatabaseManager;
+import com.example.hoamanagementsystem.FirebaseServices.FirebaseTicketDuplicateManager;
 import com.example.hoamanagementsystem.FirebaseServices.callback.UserDatasCallback;
 import com.example.hoamanagementsystem.Model.ErrorTicketEntry;
 import com.example.hoamanagementsystem.Model.HomeOwnerRentersModel;
@@ -161,6 +161,30 @@ public class CreateErrorTicketing extends AppCompatActivity {
 
         setLoading(true);
 
+        // Check for duplicates BEFORE uploading the image or saving anything
+        FirebaseTicketDuplicateManager.checkDuplicate(uid, category, title, description,
+                new FirebaseTicketDuplicateManager.DuplicateCallback() {
+                    @Override
+                    public void onResult(FirebaseTicketDuplicateManager.DuplicateMatch match) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (match != null) {
+                            setLoading(false);
+                            showDuplicateDialog(match, category);
+                        } else {
+                            uploadImageAndSave(category, title, description);
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (isFinishing() || isDestroyed()) return;
+                        setLoading(false);
+                        Toast.makeText(CreateErrorTicketing.this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private void uploadImageAndSave(String category, String title, String description) {
         if (selectedImageUri != null) {
             addImage.uploadImage(this, selectedImageUri, new addImage.UploadCallback() {
                 @Override
@@ -178,6 +202,31 @@ public class CreateErrorTicketing extends AppCompatActivity {
         } else {
             saveTicketToFirebase(category, title, description, "");
         }
+    }
+
+    private void showDuplicateDialog(FirebaseTicketDuplicateManager.DuplicateMatch match, String category) {
+        boolean isBug = category.startsWith("Bug");
+        String noun = isBug ? "bug report" : "suggestion";
+        String existingTitle = TextUtils.isEmpty(match.title) ? "(untitled)" : match.title;
+
+        String intro = match.isOwn
+                ? "You already submitted a similar " + noun + ":"
+                : "A similar " + noun + " has already been submitted:";
+
+        String message = intro + "\n\n\"" + existingTitle + "\"\n\n"
+                + (match.isOwn
+                ? "Our team already has it, so there's no need to send it again."
+                : "Our team already has it, so there's no need to report it again.")
+                + "\n\nIf your " + (isBug ? "issue" : "idea") + " is actually different, "
+                + "tap Edit Ticket and add specific details (which screen, what happened, "
+                + "what you expected).";
+
+        new AlertDialog.Builder(this)
+                .setTitle(match.isOwn ? "You Already Submitted This" : "Already Reported")
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton("Edit Ticket", (d, w) -> d.dismiss())
+                .show();
     }
 
     private void saveTicketToFirebase(String category, String title, String description, String imageUrl) {
@@ -212,15 +261,24 @@ public class CreateErrorTicketing extends AppCompatActivity {
                 timestamp
         );
 
-        ref.child(ticketId).setValue(entry)
-                .addOnSuccessListener(unused -> {
-                    setLoading(false);
-                    Toast.makeText(this, "Ticket submitted successfully.", Toast.LENGTH_SHORT).show();
-                    finish();
-                })
-                .addOnFailureListener(e -> {
-                    setLoading(false);
-                    Toast.makeText(this, "Failed to submit ticket: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        FirebaseTicketDuplicateManager.saveTicketWithIndex(uid, ticketId, category, title, description, entry,
+                new FirebaseTicketDuplicateManager.SaveCallback() {
+                    @Override
+                    public void onSuccess() {
+                        setLoading(false);
+                        Toast.makeText(CreateErrorTicketing.this,
+                                "Ticket submitted successfully.", Toast.LENGTH_SHORT).show();
+                        finish();
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        setLoading(false);
+                        String msg = e.getMessage() != null && e.getMessage().toLowerCase(Locale.ROOT).contains("permission")
+                                ? "This may have just been reported by someone else. Please try again."
+                                : "Failed to submit ticket: " + e.getMessage();
+                        Toast.makeText(CreateErrorTicketing.this, msg, Toast.LENGTH_LONG).show();
+                    }
                 });
     }
 
