@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -15,13 +16,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.example.hoamanagementsystem.FirebaseServices.FirebaseMaintenanceManager;
+import com.example.hoamanagementsystem.FirebaseServices.FirebaseMaintenanceDuplicateManager;
 import com.example.hoamanagementsystem.FirebaseServices.FirebaseTicketMaintenanceManager;
 import com.example.hoamanagementsystem.FirebaseServices.callback.SubmitMaintenanceCallback;
 import com.example.hoamanagementsystem.FirebaseServices.callback.TicketMaintenanceCallback;
@@ -220,6 +222,36 @@ public class SubmitMaintenanceRequest extends AppCompatActivity {
             return;
         }
 
+        setLoadingState();
+
+        // Check for duplicates BEFORE uploading the image or generating a ticket number
+        FirebaseMaintenanceDuplicateManager.checkDuplicate(
+                currentUser.getUid(), maintenanceType, maintenanceTitle,
+                maintenanceDescription, maintenanceLocation,
+                new FirebaseMaintenanceDuplicateManager.DuplicateCallback() {
+                    @Override
+                    public void onResult(FirebaseMaintenanceDuplicateManager.DuplicateMatch match) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (match != null) {
+                            setNormalState();
+                            showDuplicateDialog(match);
+                        } else {
+                            uploadAndSave(maintenanceType, maintenanceTitle,
+                                    maintenanceDescription, maintenanceLocation);
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (isFinishing() || isDestroyed()) return;
+                        setNormalState();
+                        Toast.makeText(SubmitMaintenanceRequest.this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private void uploadAndSave(String maintenanceType, String maintenanceTitle,
+                               String maintenanceDescription, String maintenanceLocation) {
         SimpleDateFormat dateFormat = new SimpleDateFormat(
                 "MMMM dd, yyyy",
                 Locale.ENGLISH
@@ -240,8 +272,6 @@ public class SubmitMaintenanceRequest extends AppCompatActivity {
         long timestamp = System.currentTimeMillis();
         String theTimeStamp = String.valueOf(timestamp);
 
-        setLoadingState();
-
         addImage.uploadImage(this, imageUri, new addImage.UploadCallback() {
             @Override
             public void onSuccess(String imageUrl) {
@@ -250,7 +280,7 @@ public class SubmitMaintenanceRequest extends AppCompatActivity {
                     public void onSuccess(String ticketNumber) {
                         MaintenanceModel data = new MaintenanceModel(maintenanceType, maintenanceTitle, theUrgencyLevel, maintenanceDescription, maintenanceLocation, imageUrl, currentUser.getFirstName() + " " + currentUser.getLastName(), currentUser.getUid(), "pending", "", ticketNumber, currentDate, currentTime, "", "", "", theTimeStamp);
 
-                        FirebaseMaintenanceManager.submitMaintenanceRequest(data, new SubmitMaintenanceCallback() {
+                        FirebaseMaintenanceDuplicateManager.saveWithIndex(data, new SubmitMaintenanceCallback() {
                             @Override
                             public void onSuccess(String Success) {
                                 setNormalState();
@@ -261,7 +291,7 @@ public class SubmitMaintenanceRequest extends AppCompatActivity {
                             @Override
                             public void onFailure(String error) {
                                 setNormalState();
-                                Toast.makeText(SubmitMaintenanceRequest.this, error, Toast.LENGTH_SHORT).show();
+                                Toast.makeText(SubmitMaintenanceRequest.this, error, Toast.LENGTH_LONG).show();
                             }
                         });
                     }
@@ -280,8 +310,43 @@ public class SubmitMaintenanceRequest extends AppCompatActivity {
                 Toast.makeText(SubmitMaintenanceRequest.this, e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
-
     }
+
+    private void showDuplicateDialog(FirebaseMaintenanceDuplicateManager.DuplicateMatch match) {
+        String existingTitle = TextUtils.isEmpty(match.title) ? "(untitled)" : match.title;
+
+        StringBuilder message = new StringBuilder();
+        message.append(match.isOwn
+                ? "You already have a similar request that is still open:"
+                : "A similar request has already been reported and is still open:");
+        message.append("\n\n");
+
+        if (!TextUtils.isEmpty(match.ticketNumber)) {
+            message.append("Ticket: ").append(match.ticketNumber).append("\n");
+        }
+        message.append("Title: ").append(existingTitle).append("\n");
+        if (!TextUtils.isEmpty(match.status)) {
+            message.append("Status: ").append(prettyStatus(match.status)).append("\n");
+        }
+
+        message.append("\nOur team already has it, so there's no need to send it again.")
+                .append("\n\nIf yours is a different problem, tap Edit Request and make the title, ")
+                .append("description, and exact location more specific.");
+
+        new AlertDialog.Builder(this)
+                .setTitle(match.isOwn ? "You Already Submitted This" : "Already Reported")
+                .setMessage(message.toString())
+                .setCancelable(false)
+                .setPositiveButton("Edit Request", (d, w) -> d.dismiss())
+                .show();
+    }
+
+    private String prettyStatus(String status) {
+        String s = status.trim();
+        if (s.isEmpty()) return s;
+        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1).toLowerCase(Locale.ROOT);
+    }
+
     // method for choosing photo from your gallery
     public void choosePhotoFromGallery() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
