@@ -140,16 +140,8 @@
                 android:textStyle="bold"
                 android:textSize="12sp"
                 android:layout_marginTop="5dp"
-                android:text="Project by: JC Rausa"/>
-            <TextView
-                android:id="@+id/projectTeam"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/black"
-                android:textStyle="bold"
-                android:textSize="12sp"
-                android:layout_marginTop="5dp"
-                android:text="Approved by"/>
+                android:text="Approved by: LP3 HOA Officers"/>
+
         </LinearLayout>
     </LinearLayout>
 

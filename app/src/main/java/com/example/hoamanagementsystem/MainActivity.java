@@ -38,7 +38,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView createAccountLink, forgotPasswordBtn;
     private EditText emailET, passwordET;
     private Button loginBtn;
-    private TextView projectTeam;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -51,7 +51,7 @@ public class MainActivity extends AppCompatActivity {
         passwordET = findViewById(R.id.passwordET);
         loginBtn =findViewById(R.id.loginBtn);
         forgotPasswordBtn = findViewById(R.id.forgotPasswordBtn);
-        projectTeam = findViewById(R.id.projectTeam);
+
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
 
@@ -77,29 +77,6 @@ public class MainActivity extends AppCompatActivity {
 
             return insets;
         });
-// Underline the text
-        projectTeam.setPaintFlags(
-                projectTeam.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG
-        );
-
-// Display the officers when clicked
-        projectTeam.setOnClickListener(v -> {
-
-            String approvedBy =
-                    "Curlie N. Concenption - President\n\n" +
-                            "Meldin Abellera - Vice President\n\n" +
-                            "Von Blesler Dianco - Secretary\n\n" +
-                            "Vernalyn Japitana - Treasurer\n\n" +
-                            "Christine Buante - Auditor";
-
-            new AlertDialog.Builder(this)
-                    .setTitle("Approved by")
-                    .setMessage(approvedBy)
-                    .setPositiveButton("Close", (dialog, which) -> dialog.dismiss())
-                    .show();
-        });
-
-
 
         createAccountLink.setOnClickListener(s -> {
             navigateTo(SignupPage.class);
